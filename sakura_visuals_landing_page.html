@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sakura Visuals — Визуальный клиент и лаунчер Minecraft 1.21.11 Fabric</title>
+  <!-- Подключение шрифта Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            sakura: {
+              bg: '#0b0b10',
+              card: '#12121a',
+              border: '#222230',
+              pink: '#ff4d8d',
+              soft: '#f472b6',
+              glow: '#ff2e7a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0b10;
+      color: #f3f4f6;
+      overflow-x: hidden;
+    }
+
+    /* Тонкая сетка на фоне */
+    .bg-grid-pattern {
+      background-image:
+        linear-gradient(to right, rgba(255, 77, 141, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 77, 141, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* Неоновое свечение логотипа и кнопок */
+    .sakura-text-glow {
+      text-shadow: 0 0 24px rgba(255, 77, 141, 0.45);
+    }
+
+    .sakura-btn-glow {
+      box-shadow: 0 8px 30px -6px rgba(255, 77, 141, 0.55);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .sakura-btn-glow:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 36px -4px rgba(255, 77, 141, 0.75);
+      filter: brightness(1.06);
+    }
+
+    /* Стеклянные карточки */
+    .glass-card {
+      background: linear-gradient(145deg, rgba(22, 22, 32, 0.78), rgba(14, 14, 21, 0.92));
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .glass-card:hover {
+      border-color: rgba(255, 77, 141, 0.35);
+      box-shadow: 0 16px 40px -15px rgba(255, 77, 141, 0.18);
+    }
+
+    /* Канвас лепестков сакуры */
+    #sakura-petals-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Сетка пикселей редактора */
+    .pixel-cell {
+      aspect-ratio: 1 / 1;
+      transition: background-color 0.06s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Пиксельный фон превью в стиле Minecraft */
+    .mc-sky-preview {
+      background:
+        radial-gradient(circle at 75% 24%, rgba(255, 243, 196, 0.95) 0%, rgba(255, 214, 138, 0.35) 14%, transparent 32%),
+        linear-gradient(180deg, #3b6ea5 0%, #6ba1d6 52%, #a8d0f0 74%, #4f7942 74.2%, #3a5c30 84%, #2b2623 100%);
+      image-rendering: pixelated;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-[#ff4d8d] selection:text-white">
+  <!-- Анимированные лепестки сакуры на фоне -->
+  <canvas id="sakura-petals-canvas"></canvas>
+
+  <!-- Навигационная панель -->
+  <header class="sticky top-0 z-40 border-b border-white/10 bg-[#0b0b10]/80 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <!-- Логотип -->
+      <a href="#" class="group flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-[#ff4d8d]/40 bg-gradient-to-br from-[#ff4d8d]/25 to-[#f472b6]/10 shadow-inner transition group-hover:scale-105">
+          <!-- SVG иконка цветка сакуры -->
+          <svg class="h-6 w-6 text-[#ff4d8d]" viewBox="0 0 32 32" fill="none">
+            <path d="M16 4C18.5 7.5 19.5 10.5 16 14C12.5 10.5 13.5 7.5 16 4Z" fill="currentColor"/>
+            <path d="M27.4 12.3C24.8 15.8 22.3 17.6 17.9 15.3C20.2 11 23.4 10.8 27.4 12.3Z" fill="currentColor" fill-opacity="0.88"/>
+            <path d="M23 25.7C19 24.3 16.5 22.5 17.2 17.6C21.8 18.4 23.1 21.4 23 25.7Z" fill="currentColor" fill-opacity="0.78"/>
+            <path d="M9 25.7C8.9 21.4 10.2 18.4 14.8 17.6C15.5 22.5 13 24.3 9 25.7Z" fill="currentColor" fill-opacity="0.88"/>
+            <path d="M4.6 12.3C8.6 10.8 11.8 11 14.1 15.3C9.7 17.6 7.2 15.8 4.6 12.3Z" fill="currentColor" fill-opacity="0.95"/>
+            <circle cx="16" cy="16" r="2.2" fill="#ffe4ef"/>
+          </svg>
+        </div>
+        <div>
+          <span class="sakura-text-glow bg-gradient-to-r from-white via-[#ffd1e3] to-[#ff4d8d] bg-clip-text text-lg font-extrabold tracking-tight text-transparent">
+            Sakura Visuals
+          </span>
+          <span class="block text-[11px] font-medium tracking-wider text-zinc-400">1.21.11 FABRIC</span>
+        </div>
+      </a>
+
+      <!-- Навигационные ссылки (Desktop) -->
+      <nav class="hidden items-center gap-8 md:flex">
+        <a href="#features" class="text-sm font-medium text-zinc-300 transition hover:text-[#ff4d8d]">Особенности</a>
+        <a href="#crosshair-editor" class="text-sm font-medium text-zinc-300 transition hover:text-[#ff4d8d]">Редактор прицела</a>
+        <a href="#pricing" class="text-sm font-medium text-zinc-300 transition hover:text-[#ff4d8d]">Тарифы</a>
+        <a href="#download" class="text-sm font-medium text-zinc-300 transition hover:text-[#ff4d8d]">Скачать</a>
+      </nav>
+
+      <!-- CTA Кнопка + Мобильное меню -->
+      <div class="flex items-center gap-3">
+        <a href="#download" class="sakura-btn-glow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#ff4d8d] to-[#f472b6] px-4 py-2.5 text-sm font-semibold text-white">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+          </svg>
+          <span>Скачать лаунчер</span>
+        </a>
+        <button id="mobile-menu-btn" aria-label="Открыть меню" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-300 hover:text-white md:hidden">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Выпадающее мобильное меню -->
+    <div id="mobile-menu" class="hidden border-t border-white/10 bg-[#0e0e15] px-4 py-4 md:hidden">
+      <div class="flex flex-col gap-3">
+        <a href="#features" class="mobile-nav-link rounded-lg px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-white/5 hover:text-[#ff4d8d]">Особенности</a>
+        <a href="#crosshair-editor" class="mobile-nav-link rounded-lg px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-white/5 hover:text-[#ff4d8d]">Редактор прицела</a>
+        <a href="#pricing" class="mobile-nav-link rounded-lg px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-white/5 hover:text-[#ff4d8d]">Тарифы</a>
+        <a href="#download" class="mobile-nav-link rounded-lg px-3 py-2 text-sm font-medium text-zinc-300 hover:bg-white/5 hover:text-[#ff4d8d]">Скачать</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10">
+    <!-- HERO SECTION -->
+    <section class="bg-grid-pattern relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-28">
+      <!-- Декоративные световые пятна -->
+      <div class="pointer-events-none absolute -top-24 left-1/2 h-[420px] w-[680px] -translate-x-1/2 rounded-full bg-[#ff4d8d]/15 blur-[130px]"></div>
+      <div class="pointer-events-none absolute top-40 right-10 h-64 w-64 rounded-full bg-[#f472b6]/10 blur-[100px]"></div>
+
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="grid items-center gap-12 lg:grid-cols-12">
+          <!-- Левая колонка: Текст и CTA -->
+          <div class="lg:col-span-6">
+            <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-[#ff4d8d]/30 bg-[#ff4d8d]/10 px-3.5 py-1.5 text-xs font-semibold text-[#ff9ec1]">
+              <span class="h-2 w-2 animate-pulse rounded-full bg-[#ff4d8d]"></span>
+              Minecraft 1.21.11 · Fabric
+            </div>
+
+            <h1 class="text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.1]">
+              Эстетика и плавность в каждом кадре <span class="bg-gradient-to-r from-[#ff4d8d] via-[#f472b6] to-[#ffb3d1] bg-clip-text text-transparent">Sakura Visuals</span>
+            </h1>
+
+            <p class="mt-6 max-w-xl text-base leading-relaxed text-zinc-300 sm:text-lg">
+              Лёгкий визуальный клиент нового поколения с кастомным HUD, пиксельным прицелом, плавными анимациями и глубокой оптимизацией FPS — без просадок и лишней нагрузки на систему.
+            </p>
+
+            <!-- Кнопки Hero -->
+            <div class="mt-8 flex flex-wrap items-center gap-4">
+              <a href="#download" class="sakura-btn-glow inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#ff4d8d] to-[#f472b6] px-6 py-3.5 text-base font-semibold text-white">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+                </svg>
+                <span>Скачать лаунчер</span>
+              </a>
+
+              <a href="#crosshair-editor" class="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.04] px-6 py-3.5 text-base font-semibold text-zinc-100 transition hover:border-[#ff4d8d]/50 hover:bg-[#ff4d8d]/10">
+                <svg class="h-5 w-5 text-[#ff4d8d]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="3" />
+                  <path stroke-linecap="round" d="M12 3v3m0 12v3M3 12h3m12 0h3" />
+                </svg>
+                <span>Попробовать прицел</span>
+              </a>
+            </div>
+
+            <!-- Мини-статистика -->
+            <div class="mt-10 grid grid-cols-3 gap-4 border-t border-white/10 pt-6 sm:max-w-md">
+              <div>
+                <div class="text-xl font-bold text-white sm:text-2xl">+38%</div>
+                <div class="text-xs text-zinc-400">прирост FPS</div>
+              </div>
+              <div>
+                <div class="text-xl font-bold text-[#ff4d8d] sm:text-2xl">1.21.11</div>
+                <div class="text-xs text-zinc-400">Fabric Native</div>
+              </div>
+              <div>
+                <div class="text-xl font-bold text-white sm:text-2xl">&lt; 15 МБ</div>
+                <div class="text-xs text-zinc-400">вес ядра клиента</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Правая колонка: Интерактивный мокап окна лаунчера Sakura Visuals -->
+          <div class="lg:col-span-6">
+            <div class="relative mx-auto max-w-xl">
+              <div class="absolute -inset-1 rounded-3xl bg-gradient-to-r from-[#ff4d8d]/40 via-[#f472b6]/20 to-purple-500/30 opacity-75 blur-xl"></div>
+
+              <div class="relative overflow-hidden rounded-3xl border border-white/15 bg-[#101018]/95 shadow-2xl backdrop-blur-xl">
+                <!-- Верхняя панель окна (Window Titlebar) -->
+                <div class="flex items-center justify-between border-b border-white/10 bg-[#151520] px-4 py-3">
+                  <div class="flex items-center gap-2">
+                    <span class="h-3 w-3 rounded-full bg-rose-500/80"></span>
+                    <span class="h-3 w-3 rounded-full bg-amber-400/80"></span>
+                    <span class="h-3 w-3 rounded-full bg-emerald-400/80"></span>
+                    <span class="ml-2 text-xs font-medium text-zinc-400">Sakura Launcher v2.4.1 — Desktop</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 rounded-lg bg-black/40 p-1 text-xs">
+                    <button type="button" data-launcher-tab="launch" class="launcher-tab-btn rounded-md bg-[#ff4d8d] px-2.5 py-1 font-semibold text-white transition">
+                      Launch
+                    </button>
+                    <button type="button" data-launcher-tab="mods" class="launcher-tab-btn rounded-md px-2.5 py-1 font-medium text-zinc-400 transition hover:text-white">
+                      Mods
+                    </button>
+                    <button type="button" data-launcher-tab="hud" class="launcher-tab-btn rounded-md px-2.5 py-1 font-medium text-zinc-400 transition hover:text-white">
+                      HUD
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Содержимое вкладки LAUNCH -->
+                <div id="launcher-panel-launch" class="launcher-panel p-5 sm:p-6">
+                  <div class="flex items-center justify-between rounded-2xl border border-[#ff4d8d]/25 bg-gradient-to-r from-[#ff4d8d]/15 via-[#181824] to-[#14141f] p-4">
+                    <div class="flex items-center gap-3.5">
+                      <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ff4d8d]/20 text-[#ff4d8d]">
+                        <svg class="h-7 w-7" viewBox="0 0 32 32" fill="none">
+                          <path d="M16 4C18.5 7.5 19.5 10.5 16 14C12.5 10.5 13.5 7.5 16 4Z" fill="currentColor"/>
+                          <path d="M27.4 12.3C24.8 15.8 22.3 17.6 17.9 15.3C20.2 11 23.4 10.8 27.4 12.3Z" fill="currentColor"/>
+                          <path d="M23 25.7C19 24.3 16.5 22.5 17.2 17.6C21.8 18.4 23.1 21.4 23 25.7Z" fill="currentColor"/>
+                          <path d="M9 25.7C8.9 21.4 10.2 18.4 14.8 17.6C15.5 22.5 13 24.3 9 25.7Z" fill="currentColor"/>
+                          <path d="M4.6 12.3C8.6 10.8 11.8 11 14.1 15.3C9.7 17.6 7.2 15.8 4.6 12.3Z" fill="currentColor"/>
+                        </svg>
+                      </div>
+                      <div>
+                        <div class="text-sm font-bold text-white">Sakura Visuals Release</div>
+                        <div class="text-xs text-zinc-400">Версия 1.21.11 · Fabric Loader 0.16.10</div>
+                      </div>
+                    </div>
+                    <span class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-400">
+                      Готов к запуску
+                    </span>
+                  </div>
+
+                  <!-- Поле ника и выбор ОЗУ -->
+                  <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div class="rounded-xl border border-white/10 bg-black/35 p-3">
+                      <label for="mockup-nickname" class="block text-[11px] font-medium text-zinc-400">Игровой никнейм</label>
+                      <input id="mockup-nickname" type="text" value="SakuraPlayer" class="mt-1 w-full bg-transparent text-sm font-semibold text-white focus:outline-none" />
+                    </div>
+                    <div class="rounded-xl border border-white/10 bg-black/35 p-3">
+                      <div class="flex items-center justify-between text-[11px] font-medium text-zinc-400">
+                        <span>Выделение RAM</span>
+                        <span id="ram-value-label" class="font-mono text-[#ff4d8d]">4096 МБ</span>
+                      </div>
+                      <input id="mockup-ram-slider" type="range" min="2048" max="8192" step="1024" value="4096" class="mt-2 h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-zinc-700 accent-[#ff4d8d]" />
+                    </div>
+                  </div>
+
+                  <!-- Прогресс-бар и кнопка ИГРАТЬ -->
+                  <div class="mt-5">
+                    <div class="mb-2 flex items-center justify-between text-xs">
+                      <span id="launcher-status-text" class="text-zinc-400">Профиль синхронизирован · Конфиг: Default Pink</span>
+                      <span id="launcher-progress-pct" class="font-mono text-[#ff4d8d]">100%</span>
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                      <div id="launcher-progress-bar" class="h-full w-full rounded-full bg-gradient-to-r from-[#ff4d8d] to-[#f472b6] transition-all duration-300"></div>
+                    </div>
+
+                    <button id="mockup-play-btn" type="button" class="sakura-btn-glow mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff4d8d] to-[#f472b6] py-3.5 text-sm font-bold tracking-wide text-white uppercase">
+                      <svg class="h-4 w-4 fill-current" viewBox="0 0 20 20">
+                        <path d="M6.5 4.5l9 5.5-9 5.5v-11z" />
+                      </svg>
+                      <span id="mockup-play-btn-text">Запустить Minecraft 1.21.11</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Содержимое вкладки MODS -->
+                <div id="launcher-panel-mods" class="launcher-panel hidden p-5 sm:p-6">
+                  <div class="mb-3 flex items-center justify-between">
+                    <span class="text-xs font-semibold tracking-wider text-zinc-400 uppercase">Встроенные модули Fabric 1.21.11</span>
+                    <span class="text-xs text-[#ff4d8d]">4 активны</span>
+                  </div>
+                  <div class="space-y-2.5">
+                    <label class="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-black/35 px-3.5 py-2.5">
+                      <div>
+                        <div class="text-sm font-semibold text-white">SakuraCore Visuals</div>
+                        <div class="text-xs text-zinc-400">Частицы лепестков, TargetESP, China Hat</div>
+                      </div>
+                      <input type="checkbox" checked class="h-4 w-4 accent-[#ff4d8d]" />
+                    </label>
+                    <label class="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-black/35 px-3.5 py-2.5">
+                      <div>
+                        <div class="text-sm font-semibold text-white">Sodium + Lithium Render</div>
+                        <div class="text-xs text-zinc-400">Оптимизация чанков и освещения 1.21.11</div>
+                      </div>
+                      <input type="checkbox" checked class="h-4 w-4 accent-[#ff4d8d]" />
+                    </label>
+                    <label class="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-black/35 px-3.5 py-2.5">
+                      <div>
+                        <div class="text-sm font-semibold text-white">Custom Crosshair Engine</div>
+                        <div class="text-xs text-zinc-400">Пиксельный рендер прицела без задержки</div>
+                      </div>
+                      <input type="checkbox" checked class="h-4 w-4 accent-[#ff4d8d]" />
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Содержимое вкладки HUD -->
+                <div id="launcher-panel-hud" class="launcher-panel hidden p-5 sm:p-6">
+                  <div class="mb-3 text-xs font-semibold tracking-wider text-zinc-400 uppercase">Быстрые пресеты интерфейса</div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div class="rounded-xl border border-[#ff4d8d]/50 bg-[#ff4d8d]/10 p-3">
+                      <div class="text-sm font-bold text-white">Sakura Bloom</div>
+                      <div class="mt-1 text-xs text-zinc-300">Неоново-розовый градиент, прозрачность 75%</div>
+                    </div>
+                    <div class="rounded-xl border border-white/10 bg-black/35 p-3">
+                      <div class="text-sm font-bold text-white">Midnight Minimal</div>
+                      <div class="mt-1 text-xs text-zinc-400">Компактный Keystrokes, FPS и Ping</div>
+                    </div>
+                  </div>
+                  <p class="mt-4 text-xs text-zinc-400">
+                    Все настройки HUD синхронизируются с облаком автоматически при входе в лаунчер.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES GRID ('Особенности клиента') -->
+    <section id="features" class="border-t border-white/5 py-20 sm:py-24">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-2xl text-center">
+          <span class="text-xs font-bold tracking-widest text-[#ff4d8d] uppercase">Возможности</span>
+          <h2 class="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            Особенности клиента
+          </h2>
+          <p class="mt-4 text-base text-zinc-400">
+            Продуманный набор визуальных улучшений и инструментов оптимизации для комфортной игры на серверах 1.21.11.
+          </p>
+        </div>
+
+        <div class="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <!-- Карточка 1 -->
+          <div class="glass-card rounded-3xl p-6">
+            <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff4d8d]/30 bg-[#ff4d8d]/15 text-[#ff4d8d]">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3" />
+                <path stroke-linecap="round" d="M12 2v4m0 12v4M2 12h4m12 0h4" />
+              </svg>
+            </div>
+            <h3 class="text-lg font-bold text-white">Custom Crosshair & HUD</h3>
+            <p class="mt-2 text-sm leading-relaxed text-zinc-400">
+              Пиксельный прицел с гибкой сеткой, модули FPS, Ping, Keystrokes, ArmorHUD и индикаторы зелий с настройкой позиции drag-and-drop.
+            </p>
+          </div>
+
+          <!-- Карточка 2 -->
+          <div class="glass-card rounded-3xl p-6">
+            <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff4d8d]/30 bg-[#ff4d8d]/15 text-[#ff4d8d]">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </div>
+            <h3 class="text-lg font-bold text-white">Smooth Animations & Target ESP</h3>
+            <p class="mt-2 text-sm leading-relaxed text-zinc-400">
+              Плавная анимация рук, свинга меча и камеры от третьего лица, а также эстетичный кольцевой индикатор цели в стиле лепестков сакуры.
+            </p>
+          </div>
+
+          <!-- Карточка 3 -->
+          <div class="glass-card rounded-3xl p-6">
+            <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff4d8d]/30 bg-[#ff4d8d]/15 text-[#ff4d8d]">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+              </svg>
+            </div>
+            <h3 class="text-lg font-bold text-white">China Hat & Trails</h3>
+            <p class="mt-2 text-sm leading-relaxed text-zinc-400">
+              Объёмная неоновая шляпа с градиентом, мягкие шлейфы движения (Trails) и кастомные частицы при ударах и прыжках.
+            </p>
+          </div>
+
+          <!-- Карточка 4 -->
+          <div class="glass-card rounded-3xl p-6">
+            <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff4d8d]/30 bg-[#ff4d8d]/15 text-[#ff4d8d]">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+            </div>
+            <h3 class="text-lg font-bold text-white">FPS Boost & Low Latency</h3>
+            <p class="mt-2 text-sm leading-relaxed text-zinc-400">
+              Батчинг шейдеров, отключение лишних частиц и оптимизированный рендер HUD обеспечивают стабильный фреймтайм даже в массовых замесах.
+            </p>
+          </div>
+
+          <!-- Карточка 5 -->
+          <div class="glass-card rounded-3xl p-6">
+            <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff4d8d]/30 bg-[#ff4d8d]/15 text-[#ff4d8d]">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+              </svg>
+            </div>
+            <h3 class="text-lg font-bold text-white">Config Cloud & Presets</h3>
+            <p class="mt-2 text-sm leading-relaxed text-zinc-400">
+              Мгновенный обмен конфигами по короткому коду, облачное резервное копирование и готовые пресеты от топ-игроков комьюнити.
+            </p>
+          </div>
+
+          <!-- Карточка 6 -->
+          <div class="glass-card rounded-3xl p-6">
+            <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff4d8d]/30 bg-[#ff4d8d]/15 text-[#ff4d8d]">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+              </svg>
+            </div>
+            <h3 class="text-lg font-bold text-white">Fabric 1.21.11 Native</h3>
+            <p class="mt-2 text-sm leading-relaxed text-zinc-400">
+              Полная совместимость с актуальными Fabric-модами (Sodium, Iris, Voice Chat, ReplayMod) и автоматическая установка зависимостей в один клик.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE PIXEL CROSSHAIR EDITOR ('Пиксельный редактор прицела') -->
+    <section id="crosshair-editor" class="border-t border-white/5 bg-[#0e0e16]/70 py-20 sm:py-24">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-2xl text-center">
+          <span class="text-xs font-bold tracking-widest text-[#ff4d8d] uppercase">Интерактивная студия</span>
+          <h2 class="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            Пиксельный редактор прицела
+          </h2>
+          <p class="mt-4 text-base text-zinc-400">
+            Нарисуйте собственный прицел на сетке 16×16, проверьте его на игровом фоне в масштабах 1x–3x и скопируйте готовый JSON-конфиг для лаунчера.
+          </p>
+        </div>
+
+        <div class="mt-12 grid gap-8 lg:grid-cols-12">
+          <!-- Левая колонка: Сетка 16x16 и инструменты рисования -->
+          <div class="glass-card rounded-3xl p-5 sm:p-7 lg:col-span-7">
+            <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <!-- Выбор режима: Кисть / Ластик -->
+              <div class="flex items-center gap-2 rounded-xl border border-white/10 bg-black/40 p-1">
+                <button type="button" id="tool-brush" class="rounded-lg bg-[#ff4d8d] px-3 py-1.5 text-xs font-semibold text-white transition">
+                  Кисть (ЛКМ)
+                </button>
+                <button type="button" id="tool-eraser" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-400 transition hover:text-white">
+                  Ластик (ПКМ)
+                </button>
+              </div>
+
+              <!-- Симметрия -->
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="sym-x-btn" class="rounded-xl border border-[#ff4d8d]/40 bg-[#ff4d8d]/15 px-3 py-1.5 text-xs font-semibold text-[#ff9ec1] transition">
+                  Симметрия X: ВКЛ
+                </button>
+                <button type="button" id="sym-y-btn" class="rounded-xl border border-[#ff4d8d]/40 bg-[#ff4d8d]/15 px-3 py-1.5 text-xs font-semibold text-[#ff9ec1] transition">
+                  Симметрия Y: ВКЛ
+                </button>
+              </div>
+            </div>
+
+            <!-- Палитра цветов -->
+            <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/30 p-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="mr-1 text-xs font-medium text-zinc-400">Цвет:</span>
+                <button type="button" data-color="#ff4d8d" class="color-swatch h-7 w-7 rounded-lg border-2 border-white bg-[#ff4d8d] shadow-sm transition hover:scale-110" title="Sakura Pink"></button>
+                <button type="button" data-color="#f472b6" class="color-swatch h-7 w-7 rounded-lg border border-white/20 bg-[#f472b6] transition hover:scale-110" title="Soft Blossom"></button>
+                <button type="button" data-color="#ffffff" class="color-swatch h-7 w-7 rounded-lg border border-white/20 bg-white transition hover:scale-110" title="Pure White"></button>
+                <button type="button" data-color="#38bdf8" class="color-swatch h-7 w-7 rounded-lg border border-white/20 bg-[#38bdf8] transition hover:scale-110" title="Sky Cyan"></button>
+                <button type="button" data-color="#34d399" class="color-swatch h-7 w-7 rounded-lg border border-white/20 bg-[#34d399] transition hover:scale-110" title="Emerald"></button>
+                <button type="button" data-color="#facc15" class="color-swatch h-7 w-7 rounded-lg border border-white/20 bg-[#facc15] transition hover:scale-110" title="Gold"></button>
+                <label class="ml-1 flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-zinc-300 hover:border-[#ff4d8d]/50">
+                  <span>Свой</span>
+                  <input id="custom-color-picker" type="color" value="#ff4d8d" class="h-4 w-4 cursor-pointer border-0 bg-transparent p-0" />
+                </label>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button type="button" id="preset-crosshair-btn" class="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-[#ff4d8d]/40">
+                  Пресет Сакура
+                </button>
+                <button type="button" id="clear-grid-btn" class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20">
+                  Очистить
+                </button>
+              </div>
+            </div>
+
+            <!-- Сама сетка 16x16 -->
+            <div class="mx-auto max-w-[420px]">
+              <div
+                id="crosshair-grid"
+                oncontextmenu="return false;"
+                class="grid grid-cols-16 overflow-hidden rounded-2xl border border-white/15 bg-[#09090e] p-1 shadow-inner"
+                style="grid-template-columns: repeat(16, minmax(0, 1fr));"
+              ></div>
+              <div class="mt-2.5 flex items-center justify-between text-[11px] text-zinc-500">
+                <span>Сетка 16×16 · Зажмите ЛКМ для рисования</span>
+                <span>ПКМ стирает пиксель</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Правая колонка: Живой предпросмотр в игре и экспорт JSON -->
+          <div class="flex flex-col gap-6 lg:col-span-5">
+            <!-- Предпросмотр на игровом фоне -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6">
+              <div class="mb-4 flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white">Предпросмотр в игре (1.21.11)</h3>
+                <div class="flex items-center gap-1 rounded-xl border border-white/10 bg-black/40 p-1 text-xs">
+                  <button type="button" data-scale="1" class="scale-btn rounded-lg px-2.5 py-1 font-semibold text-zinc-400 hover:text-white">1x</button>
+                  <button type="button" data-scale="2" class="scale-btn rounded-lg bg-[#ff4d8d] px-2.5 py-1 font-semibold text-white">2x</button>
+                  <button type="button" data-scale="3" class="scale-btn rounded-lg px-2.5 py-1 font-semibold text-zinc-400 hover:text-white">3x</button>
+                </div>
+              </div>
+
+              <!-- Окно игрового неба/горизонта -->
+              <div class="mc-sky-preview relative flex h-56 w-full items-center justify-center overflow-hidden rounded-2xl border border-white/15 shadow-inner">
+                <!-- Имитация верхнего HUD в стиле Sakura Visuals -->
+                <div class="absolute top-3 left-3 flex items-center gap-2 rounded-lg border border-white/15 bg-black/55 px-2.5 py-1 font-mono text-[11px] text-white backdrop-blur-sm">
+                  <span class="text-[#ff4d8d]">SAKURA</span>
+                  <span class="text-zinc-400">|</span>
+                  <span>240 FPS</span>
+                  <span class="text-zinc-400">|</span>
+                  <span>18 ms</span>
+                </div>
+
+                <!-- Отрисовка прицела в реальном времени -->
+                <canvas id="crosshair-preview-canvas" width="64" height="64" class="pointer-events-none"></canvas>
+
+                <!-- Хотбар внизу -->
+                <div class="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 gap-1 rounded-lg border border-white/20 bg-black/60 p-1">
+                  <div class="h-5 w-5 rounded border border-[#ff4d8d] bg-[#ff4d8d]/25"></div>
+                  <div class="h-5 w-5 rounded border border-white/15 bg-white/5"></div>
+                  <div class="h-5 w-5 rounded border border-white/15 bg-white/5"></div>
+                  <div class="h-5 w-5 rounded border border-white/15 bg-white/5"></div>
+                  <div class="h-5 w-5 rounded border border-white/15 bg-white/5"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Экспорт JSON конфига -->
+            <div class="glass-card flex flex-1 flex-col justify-between rounded-3xl p-5 sm:p-6">
+              <div>
+                <div class="mb-2 flex items-center justify-between">
+                  <h3 class="text-sm font-bold text-white">Конфиг прицела (JSON)</h3>
+                  <span id="pixel-count-badge" class="font-mono text-xs text-[#ff4d8d]">0 пикс.</span>
+                </div>
+                <textarea
+                  id="crosshair-json-output"
+                  readonly
+                  rows="5"
+                  class="w-full resize-none rounded-2xl border border-white/10 bg-[#08080c] p-3 font-mono text-xs leading-relaxed text-zinc-300 focus:border-[#ff4d8d]/50 focus:outline-none"
+                ></textarea>
+              </div>
+
+              <button id="copy-json-btn" type="button" class="sakura-btn-glow mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff4d8d] to-[#f472b6] py-3 text-sm font-semibold text-white">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span id="copy-json-label">Скопировать JSON конфиг</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUBSCRIPTION PRICING SHOWCASE ('Тарифы подписки') -->
+    <section id="pricing" class="border-t border-white/5 py-20 sm:py-24">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-2xl text-center">
+          <span class="text-xs font-bold tracking-widest text-[#ff4d8d] uppercase">Доступ к клиенту</span>
+          <h2 class="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            Тарифы подписки
+          </h2>
+          <p class="mt-4 text-base text-zinc-400">
+            Начните бесплатно с базовым набором визуалов или откройте полную кастомизацию, облачные конфиги и эксклюзивную косметику.
+          </p>
+        </div>
+
+        <div class="mt-14 grid items-stretch gap-7 lg:grid-cols-3">
+          <!-- Тариф 1: Lite -->
+          <div class="glass-card flex flex-col justify-between rounded-3xl p-7">
+            <div>
+              <div class="flex items-center justify-between">
+                <h3 class="text-xl font-bold text-white">Lite</h3>
+                <span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-300">Базовый</span>
+              </div>
+              <div class="mt-5 flex items-baseline gap-2">
+                <span class="text-4xl font-extrabold text-white">Бесплатно</span>
+              </div>
+              <p class="mt-2 text-xs text-zinc-400">Доступен сразу после установки лаунчера</p>
+
+              <ul class="mt-7 space-y-3.5 text-sm text-zinc-300">
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d]/20 text-[#ff4d8d]">✓</span>
+                  <span>Базовый HUD (FPS, Ping, Координаты)</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d]/20 text-[#ff4d8d]">✓</span>
+                  <span>Пиксельный прицел 16×16</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d]/20 text-[#ff4d8d]">✓</span>
+                  <span>Пакет оптимизации FPS (Fabric 1.21.11)</span>
+                </li>
+                <li class="flex items-center gap-3 text-zinc-500">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/5 text-zinc-600">—</span>
+                  <span>China Hat, Trails и Target ESP</span>
+                </li>
+              </ul>
+            </div>
+
+            <a href="#download" class="mt-8 block w-full rounded-2xl border border-white/15 bg-white/5 py-3 text-center text-sm font-semibold text-white transition hover:border-[#ff4d8d]/50 hover:bg-[#ff4d8d]/10">
+              Скачать бесплатно
+            </a>
+          </div>
+
+          <!-- Тариф 2: Sakura Pro (Популярный) -->
+          <div class="relative flex flex-col justify-between rounded-3xl border-2 border-[#ff4d8d] bg-gradient-to-b from-[#1c1322] via-[#13121c] to-[#0f0f17] p-7 shadow-2xl shadow-[#ff4d8d]/15">
+            <div class="absolute -top-3.5 right-6 rounded-full bg-gradient-to-r from-[#ff4d8d] to-[#f472b6] px-3.5 py-1 text-xs font-bold tracking-wide text-white shadow-lg">
+              Популярный
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <h3 class="text-xl font-bold text-white">Sakura Pro</h3>
+                <span class="rounded-full border border-[#ff4d8d]/40 bg-[#ff4d8d]/15 px-3 py-1 text-xs font-semibold text-[#ff9ec1]">Полный доступ</span>
+              </div>
+              <div class="mt-5 flex items-baseline gap-2">
+                <span class="text-4xl font-extrabold text-white">299 ₽</span>
+                <span class="text-sm font-medium text-zinc-400">навсегда</span>
+              </div>
+              <p class="mt-1 text-xs font-medium text-[#ff9ec1]">или 149 ₽ / мес</p>
+
+              <ul class="mt-7 space-y-3.5 text-sm text-zinc-200">
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d] text-white">✓</span>
+                  <span>Все визуальные модули: Target ESP, China Hat, Trails</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d] text-white">✓</span>
+                  <span>Плавные анимации рук, предметов и камеры</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d] text-white">✓</span>
+                  <span>Облачные конфиги и импорт пресетов по коду</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d] text-white">✓</span>
+                  <span>Приоритетные обновления под новые патчи 1.21.11</span>
+                </li>
+              </ul>
+            </div>
+
+            <button
+              type="button"
+              data-plan="Sakura Pro"
+              data-price="299 ₽ навсегда (или 149 ₽/мес)"
+              class="open-modal-btn sakura-btn-glow mt-8 w-full rounded-2xl bg-gradient-to-r from-[#ff4d8d] to-[#f472b6] py-3.5 text-sm font-bold text-white"
+            >
+              Оформить Sakura Pro
+            </button>
+          </div>
+
+          <!-- Тариф 3: Sakura Plus -->
+          <div class="glass-card flex flex-col justify-between rounded-3xl p-7">
+            <div>
+              <div class="flex items-center justify-between">
+                <h3 class="text-xl font-bold text-white">Sakura Plus</h3>
+                <span class="rounded-full border border-purple-400/30 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-300">Коллекционный</span>
+              </div>
+              <div class="mt-5 flex items-baseline gap-2">
+                <span class="text-4xl font-extrabold text-white">499 ₽</span>
+                <span class="text-sm font-medium text-zinc-400">навсегда</span>
+              </div>
+              <p class="mt-2 text-xs text-zinc-400">Единоразовый платёж · Без продлений</p>
+
+              <ul class="mt-7 space-y-3.5 text-sm text-zinc-300">
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d]/20 text-[#ff4d8d]">✓</span>
+                  <span>Всё из тарифа Sakura Pro навсегда</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d]/20 text-[#ff4d8d]">✓</span>
+                  <span>Анимированные крылья и плащ Sakura Bloom</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d]/20 text-[#ff4d8d]">✓</span>
+                  <span>Ранний доступ к бета-сборкам и новым шейдерам</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ff4d8d]/20 text-[#ff4d8d]">✓</span>
+                  <span>Уникальный значок в табе и роль в Discord</span>
+                </li>
+              </ul>
+            </div>
+
+            <button
+              type="button"
+              data-plan="Sakura Plus"
+              data-price="499 ₽ навсегда"
+              class="open-modal-btn mt-8 w-full rounded-2xl border border-[#ff4d8d]/40 bg-[#ff4d8d]/15 py-3 text-sm font-semibold text-[#ff9ec1] transition hover:bg-[#ff4d8d] hover:text-white"
+            >
+              Выбрать Sakura Plus
+            </button>
+          </div>
+        </div>
+
+        <!-- Кнопка быстрой активации ключа -->
+        <div class="mt-10 text-center">
+          <button
+            type="button"
+            data-plan="Активация ключа"
+            data-price="Введите лицензионный ключ"
+            data-tab="activate"
+            class="open-modal-btn inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-medium text-zinc-300 transition hover:border-[#ff4d8d]/40 hover:text-white"
+          >
+            <span>Уже есть лицензионный ключ?</span>
+            <span class="font-semibold text-[#ff4d8d] underline decoration-[#ff4d8d]/50 underline-offset-4">Активировать в 1 клик</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD CTA BANNER -->
+    <section id="download" class="border-t border-white/5 py-16 sm:py-20">
+      <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        <div class="relative overflow-hidden rounded-3xl border border-[#ff4d8d]/30 bg-gradient-to-r from-[#1a1120] via-[#13121d] to-[#1a1120] p-8 sm:p-12">
+          <div class="pointer-events-none absolute -right-16 -bottom-16 h-64 w-64 rounded-full bg-[#ff4d8d]/20 blur-3xl"></div>
+
+          <div class="relative flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+            <div class="max-w-xl">
+              <div class="inline-flex items-center gap-2 rounded-lg bg-[#ff4d8d]/15 px-2.5 py-1 text-xs font-semibold text-[#ff9ec1]">
+                Windows 10 / 11 · x64
+              </div>
+              <h2 class="mt-3 text-2xl font-extrabold text-white sm:text-3xl">
+                Готовы запустить Sakura Visuals?
+              </h2>
+              <p class="mt-2.5 text-sm leading-relaxed text-zinc-300">
+                Скачайте десктопный лаунчер — он сам установит Fabric 1.21.11, оптимизированные библиотеки и синхронизирует ваш прицел.
+              </p>
+            </div>
+
+            <div class="flex w-full flex-col gap-3 sm:w-auto">
+              <button
+                id="download-installer-btn"
+                type="button"
+                class="sakura-btn-glow inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#ff4d8d] to-[#f472b6] px-7 py-4 text-sm font-bold text-white"
+              >
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+                </svg>
+                <span>Скачать SakuraLauncher.exe (v1.21.11)</span>
+              </button>
+              <span class="text-center text-[11px] text-zinc-400">Размер: 68.4 МБ · Проверено SHA-256</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="relative z-10 border-t border-white/10 bg-[#08080c] py-12">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 sm:flex-row sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl border border-[#ff4d8d]/30 bg-[#ff4d8d]/15 text-[#ff4d8d]">
+          <svg class="h-5 w-5" viewBox="0 0 32 32" fill="none">
+            <path d="M16 4C18.5 7.5 19.5 10.5 16 14C12.5 10.5 13.5 7.5 16 4Z" fill="currentColor"/>
+            <path d="M27.4 12.3C24.8 15.8 22.3 17.6 17.9 15.3C20.2 11 23.4 10.8 27.4 12.3Z" fill="currentColor"/>
+            <path d="M23 25.7C19 24.3 16.5 22.5 17.2 17.6C21.8 18.4 23.1 21.4 23 25.7Z" fill="currentColor"/>
+            <path d="M9 25.7C8.9 21.4 10.2 18.4 14.8 17.6C15.5 22.5 13 24.3 9 25.7Z" fill="currentColor"/>
+            <path d="M4.6 12.3C8.6 10.8 11.8 11 14.1 15.3C9.7 17.6 7.2 15.8 4.6 12.3Z" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <div class="text-sm font-bold text-white">Sakura Visuals</div>
+          <div class="text-xs text-zinc-500">v1.21.11 Fabric · Не связано с Mojang AB</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <a href="https://discord.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:border-[#ff4d8d]/40 hover:text-white">
+          <svg class="h-4 w-4 text-[#ff4d8d]" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.028z"/>
+          </svg>
+          <span>Discord</span>
+        </a>
+
+        <a href="https://t.me" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:border-[#ff4d8d]/40 hover:text-white">
+          <svg class="h-4 w-4 text-[#ff4d8d]" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+          </svg>
+          <span>Telegram</span>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- МОДАЛЬНОЕ ОКНО ПОКУПКИ / АКТИВАЦИИ КЛЮЧА -->
+  <div id="checkout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-md">
+    <div class="relative w-full max-w-md overflow-hidden rounded-3xl border border-white/15 bg-[#12121b] p-6 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-xs font-semibold text-[#ff4d8d] uppercase">Sakura Visuals Store</span>
+          <h3 id="modal-plan-title" class="mt-0.5 text-xl font-bold text-white">Sakura Pro</h3>
+        </div>
+        <button id="close-modal-btn" type="button" aria-label="Закрыть окно" class="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-400 hover:text-white">
+          ✕
+        </button>
+      </div>
+
+      <!-- Переключатель вкладок внутри модалки: Покупка / Активация ключа -->
+      <div class="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/40 p-1 text-xs">
+        <button type="button" id="modal-tab-buy" class="rounded-lg bg-[#ff4d8d] py-2 font-semibold text-white">Оформление</button>
+        <button type="button" id="modal-tab-activate" class="rounded-lg py-2 font-semibold text-zinc-400 hover:text-white">Активация ключа</button>
+      </div>
+
+      <!-- Вкладка 1: Оформление -->
+      <form id="modal-buy-form" class="mt-5 space-y-4">
+        <div class="rounded-2xl border border-[#ff4d8d]/30 bg-[#ff4d8d]/10 p-3.5">
+          <div class="text-xs text-zinc-300">Выбранный тариф:</div>
+          <div id="modal-plan-price" class="mt-0.5 text-base font-bold text-white">299 ₽ навсегда</div>
+        </div>
+
+        <div>
+          <label for="buyer-nickname" class="block text-xs font-medium text-zinc-400">Никнейм в лаунчере</label>
+          <input id="buyer-nickname" type="text" required placeholder="Например: SakuraPlayer" class="mt-1.5 w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#ff4d8d] focus:outline-none" />
+        </div>
+
+        <div>
+          <label for="buyer-email" class="block text-xs font-medium text-zinc-400">Email для получения ключа</label>
+          <input id="buyer-email" type="email" required placeholder="player@example.com" class="mt-1.5 w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#ff4d8d] focus:outline-none" />
+        </div>
+
+        <button type="submit" class="sakura-btn-glow w-full rounded-2xl bg-gradient-to-r from-[#ff4d8d] to-[#f472b6] py-3 text-sm font-bold text-white">
+          Сгенерировать счёт и ключ
+        </button>
+      </form>
+
+      <!-- Вкладка 2: Активация ключа -->
+      <form id="modal-activate-form" class="mt-5 hidden space-y-4">
+        <div>
+          <label for="license-key-input" class="block text-xs font-medium text-zinc-400">Лицензионный ключ</label>
+          <input id="license-key-input" type="text" required placeholder="SAKURA-PRO-XXXX-XXXX" class="mt-1.5 w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 font-mono text-sm text-white uppercase placeholder-zinc-500 focus:border-[#ff4d8d] focus:outline-none" />
+        </div>
+        <div>
+          <label for="activate-nickname" class="block text-xs font-medium text-zinc-400">Привязать к нику</label>
+          <input id="activate-nickname" type="text" required placeholder="SakuraPlayer" class="mt-1.5 w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#ff4d8d] focus:outline-none" />
+        </div>
+        <button type="submit" class="sakura-btn-glow w-full rounded-2xl bg-gradient-to-r from-[#ff4d8d] to-[#f472b6] py-3 text-sm font-bold text-white">
+          Активировать подписку
+        </button>
+      </form>
+
+      <!-- Сообщение результата внутри модального окна -->
+      <div id="modal-feedback" class="mt-4 hidden rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs leading-relaxed text-emerald-300"></div>
+    </div>
+  </div>
+
+  <!-- Всплывающее уведомление (Toast) -->
+  <div id="toast-notification" class="pointer-events-none fixed right-5 bottom-5 z-50 translate-y-6 opacity-0 transition-all duration-300">
+    <div class="flex items-center gap-2.5 rounded-2xl border border-[#ff4d8d]/40 bg-[#151520]/95 px-4 py-3 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
+      <span class="h-2 w-2 rounded-full bg-[#ff4d8d]"></span>
+      <span id="toast-text">Скопировано!</span>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      /* =====================================================================
+         1. ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST)
+         ===================================================================== */
+      const toastEl = document.getElementById('toast-notification');
+      const toastTextEl = document.getElementById('toast-text');
+      let toastTimer = null;
+
+      function showToast(message) {
+        toastTextEl.textContent = message;
+        toastEl.classList.remove('translate-y-6', 'opacity-0');
+        toastEl.classList.add('translate-y-0', 'opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.add('translate-y-6', 'opacity-0');
+          toastEl.classList.remove('translate-y-0', 'opacity-100');
+        }, 2800);
+      }
+
+      /* =====================================================================
+         2. АНИМАЦИЯ ПАДАЮЩИХ ЛЕПЕСТКОВ САКУРЫ НА CANVAS
+         ===================================================================== */
+      const petalCanvas = document.getElementById('sakura-petals-canvas');
+      const pCtx = petalCanvas.getContext('2d');
+      let petals = [];
+
+      function resizePetalCanvas() {
+        petalCanvas.width = window.innerWidth;
+        petalCanvas.height = window.innerHeight;
+      }
+      resizePetalCanvas();
+      window.addEventListener('resize', resizePetalCanvas);
+
+      function createPetal() {
+        return {
+          x: Math.random() * petalCanvas.width,
+          y: Math.random() * petalCanvas.height - petalCanvas.height,
+          size: 5 + Math.random() * 6,
+          speedY: 0.55 + Math.random() * 0.9,
+          speedX: -0.35 + Math.random() * 0.7,
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 0.025,
+          opacity: 0.18 + Math.random() * 0.32
+        };
+      }
+
+      const petalCount = window.innerWidth < 640 ? 18 : 32;
+      petals = Array.from({ length: petalCount }, createPetal);
+
+      function animatePetals() {
+        pCtx.clearRect(0, 0, petalCanvas.width, petalCanvas.height);
+        for (const p of petals) {
+          p.y += p.speedY;
+          p.x += p.speedX + Math.sin(p.angle) * 0.35;
+          p.angle += p.spin;
+
+          if (p.y > petalCanvas.height + 15) {
+            p.y = -12;
+            p.x = Math.random() * petalCanvas.width;
+          }
+
+          pCtx.save();
+          pCtx.translate(p.x, p.y);
+          pCtx.rotate(p.angle);
+          pCtx.fillStyle = `rgba(255, 110, 165, ${p.opacity})`;
+          pCtx.beginPath();
+          pCtx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+          pCtx.fill();
+          pCtx.restore();
+        }
+        requestAnimationFrame(animatePetals);
+      }
+      animatePetals();
+
+      /* =====================================================================
+         3. МОБИЛЬНОЕ МЕНЮ
+         ===================================================================== */
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const mobileMenu = document.getElementById('mobile-menu');
+
+      mobileMenuBtn.addEventListener('click', () => {
+        mobileMenu.classList.toggle('hidden');
+      });
+
+      document.querySelectorAll('.mobile-nav-link').forEach((link) => {
+        link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+      });
+
+      /* =====================================================================
+         4. ИНТЕРАКТИВНЫЙ МОКАП ОКНА ЛАУНЧЕРА В HERO
+         ===================================================================== */
+      const launcherTabs = document.querySelectorAll('.launcher-tab-btn');
+      const launcherPanels = document.querySelectorAll('.launcher-panel');
+
+      launcherTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.launcherTab;
+          launcherTabs.forEach((b) => {
+            b.classList.remove('bg-[#ff4d8d]', 'text-white');
+            b.classList.add('text-zinc-400');
+          });
+          btn.classList.add('bg-[#ff4d8d]', 'text-white');
+          btn.classList.remove('text-zinc-400');
+
+          launcherPanels.forEach((panel) => panel.classList.add('hidden'));
+          document.getElementById(`launcher-panel-${target}`).classList.remove('hidden');
+        });
+      });
+
+      const ramSlider = document.getElementById('mockup-ram-slider');
+      const ramLabel = document.getElementById('ram-value-label');
+      ramSlider.addEventListener('input', () => {
+        ramLabel.textContent = `${ramSlider.value} МБ`;
+      });
+
+      const playBtn = document.getElementById('mockup-play-btn');
+      const playBtnText = document.getElementById('mockup-play-btn-text');
+      const statusText = document.getElementById('launcher-status-text');
+      const progressBar = document.getElementById('launcher-progress-bar');
+      const progressPct = document.getElementById('launcher-progress-pct');
+      let isLaunching = false;
+
+      playBtn.addEventListener('click', () => {
+        if (isLaunching) return;
+        isLaunching = true;
+        const nick = document.getElementById('mockup-nickname').value.trim() || 'SakuraPlayer';
+        playBtnText.textContent = 'Запуск клиента...';
+        let pct = 15;
+        progressBar.style.width = `${pct}%`;
+        progressPct.textContent = `${pct}%`;
+        statusText.textContent = 'Проверка библиотек Fabric 1.21.11...';
+
+        const interval = setInterval(() => {
+          pct += 25;
+          if (pct >= 100) {
+            pct = 100;
+            clearInterval(interval);
+            progressBar.style.width = '100%';
+            progressPct.textContent = '100%';
+            statusText.textContent = `Клиент запущен для ${nick} · 240 FPS`;
+            playBtnText.textContent = 'Запустить Minecraft 1.21.11';
+            isLaunching = false;
+            showToast(`Демо-запуск Sakura Visuals выполнен (${nick})`);
+          } else {
+            progressBar.style.width = `${pct}%`;
+            progressPct.textContent = `${pct}%`;
+            statusText.textContent = pct < 70 ? 'Инъекция SakuraCore Visuals...' : 'Загрузка конфига прицела...';
+          }
+        }, 320);
+      });
+
+      /* =====================================================================
+         5. ПИКСЕЛЬНЫЙ РЕДАКТОР ПРИЦЕЛА 16x16
+         ===================================================================== */
+      const GRID_SIZE = 16;
+      const gridContainer = document.getElementById('crosshair-grid');
+      const previewCanvas = document.getElementById('crosshair-preview-canvas');
+      const previewCtx = previewCanvas.getContext('2d');
+      const jsonOutput = document.getElementById('crosshair-json-output');
+      const pixelCountBadge = document.getElementById('pixel-count-badge');
+
+      let gridData = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
+      let currentColor = '#ff4d8d';
+      let currentTool = 'brush'; // 'brush' | 'eraser'
+      let symX = true;
+      let symY = true;
+      let previewScale = 2;
+      let isMouseDown = false;
+      let activeButton = 0;
+
+      // Построение DOM-ячеек 16x16
+      const cellElements = [];
+      for (let y = 0; y < GRID_SIZE; y++) {
+        const rowEls = [];
+        for (let x = 0; x < GRID_SIZE; x++) {
+          const cell = document.createElement('div');
+          cell.className = 'pixel-cell border border-white/[0.05] bg-[#101018] cursor-crosshair';
+          if (x === 7 || x === 8 || y === 7 || y === 8) {
+            cell.classList.add('bg-[#161622]');
+          }
+
+          cell.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            isMouseDown = true;
+            activeButton = e.button;
+            applyPaint(x, y, e.button === 2 ? 'eraser' : currentTool);
+          });
+
+          cell.addEventListener('mouseenter', () => {
+            if (isMouseDown) {
+              applyPaint(x, y, activeButton === 2 ? 'eraser' : currentTool);
+            }
+          });
+
+          // Поддержка касаний на мобильных устройствах
+          cell.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            applyPaint(x, y, currentTool);
+          }, { passive: false });
+
+          gridContainer.appendChild(cell);
+          rowEls.push(cell);
+        }
+        cellElements.push(rowEls);
+      }
+
+      window.addEventListener('mouseup', () => {
+        isMouseDown = false;
+      });
+
+      function setPixel(x, y, color) {
+        if (x < 0 || x >= GRID_SIZE || y < 0 || y >= GRID_SIZE) return;
+        gridData[y][x] = color;
+        const el = cellElements[y][x];
+        if (color) {
+          el.style.backgroundColor = color;
+        } else {
+          el.style.backgroundColor = '';
+        }
+      }
+
+      function applyPaint(x, y, mode) {
+        const colorToApply = mode === 'eraser' ? null : currentColor;
+        const coords = [[x, y]];
+        const mirrorX = GRID_SIZE - 1 - x;
+        const mirrorY = GRID_SIZE - 1 - y;
+
+        if (symX) coords.push([mirrorX, y]);
+        if (symY) coords.push([x, mirrorY]);
+        if (symX && symY) coords.push([mirrorX, mirrorY]);
+
+        for (const [px, py] of coords) {
+          setPixel(px, py, colorToApply);
+        }
+        updateCrosshairPreviewAndJson();
+      }
+
+      function updateCrosshairPreviewAndJson() {
+        previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+        const offset = Math.floor((previewCanvas.width - GRID_SIZE * previewScale) / 2);
+        const activePixels = [];
+
+        for (let y = 0; y < GRID_SIZE; y++) {
+          for (let x = 0; x < GRID_SIZE; x++) {
+            const color = gridData[y][x];
+            if (color) {
+              previewCtx.fillStyle = color;
+              previewCtx.fillRect(
+                offset + x * previewScale,
+                offset + y * previewScale,
+                previewScale,
+                previewScale
+              );
+              activePixels.push({ x, y, color });
+            }
+          }
+        }
+
+        pixelCountBadge.textContent = `${activePixels.length} пикс.`;
+        const configObj = {
+          client: 'Sakura Visuals',
+          version: '1.21.11-fabric',
+          crosshair: {
+            gridSize: GRID_SIZE,
+            scale: previewScale,
+            pixels: activePixels
+          }
+        };
+        jsonOutput.value = JSON.stringify(configObj, null, 2);
+      }
+
+      // Пресет «Сакура» по умолчанию
+      function loadSakuraPreset() {
+        for (let y = 0; y < GRID_SIZE; y++) {
+          for (let x = 0; x < GRID_SIZE; x++) {
+            setPixel(x, y, null);
+          }
+        }
+        // Аккуратный прицел с точкой в центре и 4 лепестками
+        const pink = '#ff4d8d';
+        const white = '#ffffff';
+        const points = [
+          [7, 7, white], [8, 7, white], [7, 8, white], [8, 8, white],
+          [7, 4, pink], [8, 4, pink], [7, 5, pink], [8, 5, pink],
+          [7, 10, pink], [8, 10, pink], [7, 11, pink], [8, 11, pink],
+          [4, 7, pink], [4, 8, pink], [5, 7, pink], [5, 8, pink],
+          [10, 7, pink], [10, 8, pink], [11, 7, pink], [11, 8, pink]
+        ];
+        for (const [x, y, col] of points) {
+          setPixel(x, y, col);
+        }
+        updateCrosshairPreviewAndJson();
+      }
+
+      // Переключение инструментов и симметрии
+      const toolBrushBtn = document.getElementById('tool-brush');
+      const toolEraserBtn = document.getElementById('tool-eraser');
+
+      toolBrushBtn.addEventListener('click', () => {
+        currentTool = 'brush';
+        toolBrushBtn.classList.add('bg-[#ff4d8d]', 'text-white');
+        toolBrushBtn.classList.remove('text-zinc-400');
+        toolEraserBtn.classList.remove('bg-[#ff4d8d]', 'text-white');
+        toolEraserBtn.classList.add('text-zinc-400');
+      });
+
+      toolEraserBtn.addEventListener('click', () => {
+        currentTool = 'eraser';
+        toolEraserBtn.classList.add('bg-[#ff4d8d]', 'text-white');
+        toolEraserBtn.classList.remove('text-zinc-400');
+        toolBrushBtn.classList.remove('bg-[#ff4d8d]', 'text-white');
+        toolBrushBtn.classList.add('text-zinc-400');
+      });
+
+      const symXBtn = document.getElementById('sym-x-btn');
+      const symYBtn = document.getElementById('sym-y-btn');
+
+      symXBtn.addEventListener('click', () => {
+        symX = !symX;
+        symXBtn.textContent = `Симметрия X: ${symX ? 'ВКЛ' : 'ВЫКЛ'}`;
+        symXBtn.classList.toggle('opacity-50', !symX);
+      });
+
+      symYBtn.addEventListener('click', () => {
+        symY = !symY;
+        symYBtn.textContent = `Симметрия Y: ${symY ? 'ВКЛ' : 'ВЫКЛ'}`;
+        symYBtn.classList.toggle('opacity-50', !symY);
+      });
+
+      // Выбор цвета из палитры и color picker
+      const colorSwatches = document.querySelectorAll('.color-swatch');
+      const customColorPicker = document.getElementById('custom-color-picker');
+
+      colorSwatches.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentColor = btn.dataset.color;
+          customColorPicker.value = currentColor;
+          currentTool = 'brush';
+          toolBrushBtn.click();
+          colorSwatches.forEach((s) => s.classList.remove('border-2', 'border-white'));
+          btn.classList.add('border-2', 'border-white');
+        });
+      });
+
+      customColorPicker.addEventListener('input', (e) => {
+        currentColor = e.target.value;
+        currentTool = 'brush';
+        toolBrushBtn.click();
+      });
+
+      document.getElementById('preset-crosshair-btn').addEventListener('click', () => {
+        loadSakuraPreset();
+        showToast('Загружен пресет прицела «Сакура»');
+      });
+
+      document.getElementById('clear-grid-btn').addEventListener('click', () => {
+        for (let y = 0; y < GRID_SIZE; y++) {
+          for (let x = 0; x < GRID_SIZE; x++) {
+            setPixel(x, y, null);
+          }
+        }
+        updateCrosshairPreviewAndJson();
+        showToast('Сетка очищена');
+      });
+
+      // Масштаб превью 1x / 2x / 3x
+      const scaleBtns = document.querySelectorAll('.scale-btn');
+      scaleBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          previewScale = Number(btn.dataset.scale);
+          scaleBtns.forEach((b) => {
+            b.classList.remove('bg-[#ff4d8d]', 'text-white');
+            b.classList.add('text-zinc-400');
+          });
+          btn.classList.add('bg-[#ff4d8d]', 'text-white');
+          btn.classList.remove('text-zinc-400');
+          updateCrosshairPreviewAndJson();
+        });
+      });
+
+      // Копирование JSON (используется совместимый execCommand('copy'))
+      document.getElementById('copy-json-btn').addEventListener('click', () => {
+        jsonOutput.select();
+        jsonOutput.setSelectionRange(0, 99999);
+        try {
+          document.execCommand('copy');
+          showToast('JSON-конфиг прицела скопирован в буфер обмена');
+        } catch (err) {
+          showToast('Не удалось скопировать автоматически — выделите текст вручную');
+        }
+      });
+
+      // Инициализация стартового прицела
+      loadSakuraPreset();
+
+      /* =====================================================================
+         6. МОДАЛЬНОЕ ОКНО ПОКУПКИ И АКТИВАЦИИ КЛЮЧА
+         ===================================================================== */
+      const modal = document.getElementById('checkout-modal');
+      const modalPlanTitle = document.getElementById('modal-plan-title');
+      const modalPlanPrice = document.getElementById('modal-plan-price');
+      const modalTabBuy = document.getElementById('modal-tab-buy');
+      const modalTabActivate = document.getElementById('modal-tab-activate');
+      const modalBuyForm = document.getElementById('modal-buy-form');
+      const modalActivateForm = document.getElementById('modal-activate-form');
+      const modalFeedback = document.getElementById('modal-feedback');
+
+      function switchModalTab(tab) {
+        modalFeedback.classList.add('hidden');
+        if (tab === 'activate') {
+          modalTabActivate.classList.add('bg-[#ff4d8d]', 'text-white');
+          modalTabActivate.classList.remove('text-zinc-400');
+          modalTabBuy.classList.remove('bg-[#ff4d8d]', 'text-white');
+          modalTabBuy.classList.add('text-zinc-400');
+          modalBuyForm.classList.add('hidden');
+          modalActivateForm.classList.remove('hidden');
+        } else {
+          modalTabBuy.classList.add('bg-[#ff4d8d]', 'text-white');
+          modalTabBuy.classList.remove('text-zinc-400');
+          modalTabActivate.classList.remove('bg-[#ff4d8d]', 'text-white');
+          modalTabActivate.classList.add('text-zinc-400');
+          modalActivateForm.classList.add('hidden');
+          modalBuyForm.classList.remove('hidden');
+        }
+      }
+
+      document.querySelectorAll('.open-modal-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          modalPlanTitle.textContent = btn.dataset.plan || 'Sakura Pro';
+          modalPlanPrice.textContent = btn.dataset.price || '299 ₽ навсегда';
+          switchModalTab(btn.dataset.tab || 'buy');
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        });
+      });
+
+      document.getElementById('close-modal-btn').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+
+      modalTabBuy.addEventListener('click', () => switchModalTab('buy'));
+      modalTabActivate.addEventListener('click', () => switchModalTab('activate'));
+
+      modalBuyForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nick = document.getElementById('buyer-nickname').value.trim();
+        const randomCode = `SAKURA-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+        modalFeedback.innerHTML = `Заявка для <strong>${nick}</strong> сформирована. Демо-ключ доступа: <span class="font-mono font-bold text-white">${randomCode}</span>`;
+        modalFeedback.classList.remove('hidden');
+      });
+
+      modalActivateForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const key = document.getElementById('license-key-input').value.trim().toUpperCase();
+        const nick = document.getElementById('activate-nickname').value.trim();
+        modalFeedback.innerHTML = `Ключ <span class="font-mono font-bold text-white">${key}</span> успешно привязан к аккаунту <strong>${nick}</strong>!`;
+        modalFeedback.classList.remove('hidden');
+        showToast(`Подписка активирована для ${nick}`);
+      });
+
+      /* =====================================================================
+         7. КНОПКА СКАЧИВАНИЯ УСТАНОВЩИКА ЛАУНЧЕРА
+         ===================================================================== */
+      document.getElementById('download-installer-btn').addEventListener('click', () => {
+        showToast('Загрузка SakuraLauncher.exe (v1.21.11 Fabric) начата');
+      });
+    });
+  </script>
+</body>
+</html>
